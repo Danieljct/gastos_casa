@@ -7,6 +7,7 @@ import 'comunes.dart';
 import 'cuentas.dart';
 import 'formulario_gasto.dart';
 import 'historial.dart';
+import 'panel.dart';
 
 class Principal extends StatefulWidget {
   const Principal(this.estado, {super.key});
@@ -20,6 +21,78 @@ class _PrincipalState extends State<Principal> {
   @override
   Widget build(BuildContext context) {
     final e = widget.estado;
+    if (MediaQuery.sizeOf(context).width >= 900) {
+      return Scaffold(
+        body: SafeArea(
+          child: Row(
+            children: [
+              NavigationRail(
+                extended: true,
+                minExtendedWidth: 220,
+                selectedIndex: _i,
+                onDestinationSelected: (i) => setState(() => _i = i),
+                leading: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  child: FilledButton.icon(
+                    onPressed: () => agregarGasto(context, e),
+                    icon: const Icon(Icons.add),
+                    label: const Text('Agregar'),
+                  ),
+                ),
+                trailing: Padding(
+                  padding: const EdgeInsets.only(top: 24),
+                  child: SizedBox(
+                    width: 190,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        EstadoSync(e),
+                        const SizedBox(height: 8),
+                        TextButton.icon(
+                          onPressed: e.sincronizando ? null : e.sincronizar,
+                          icon: const Icon(Icons.refresh),
+                          label: const Text('Actualizar'),
+                        ),
+                        TextButton.icon(
+                          onPressed: () => Navigator.push(
+                            context,
+                            MaterialPageRoute<void>(builder: (_) => Ajustes(e)),
+                          ),
+                          icon: const Icon(Icons.settings),
+                          label: const Text('Ajustes'),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                destinations: const [
+                  NavigationRailDestination(
+                    icon: Icon(Icons.bar_chart),
+                    label: Text('Resumen'),
+                  ),
+                  NavigationRailDestination(
+                    icon: Icon(Icons.history),
+                    label: Text('Historial'),
+                  ),
+                  NavigationRailDestination(
+                    icon: Icon(Icons.payments),
+                    label: Text('Cuentas'),
+                  ),
+                ],
+              ),
+              const VerticalDivider(width: 1),
+              Expanded(
+                child: switch (_i) {
+                  0 => Panel(e),
+                  1 => Angosto(child: Historial(e)),
+                  _ => Angosto(child: Cuentas(e)),
+                },
+              ),
+            ],
+          ),
+        ),
+      );
+    }
     return Scaffold(
       body: SafeArea(
         child: switch (_i) {
@@ -41,39 +114,39 @@ class _PrincipalState extends State<Principal> {
   }
 }
 
+void agregarGasto(BuildContext context, AppEstado estado) {
+  final aviso = ScaffoldMessenger.of(context);
+  Navigator.push(
+    context,
+    MaterialPageRoute<void>(
+      builder: (ruta) => FormularioGasto(
+        config: estado.config!,
+        yo: estado.yo!,
+        ultimoMedio: estado.ultimoMedio,
+        alGuardar: (b) async {
+          final nav = Navigator.of(ruta);
+          final g = await estado.guardarGasto(b);
+          nav.pop();
+          aviso.showSnackBar(
+            SnackBar(
+              duration: const Duration(seconds: 6),
+              persist: false,
+              content: Text('Listo, gasto de ${pesos(g.monto)} guardado'),
+              action: SnackBarAction(
+                label: 'Deshacer',
+                onPressed: () => estado.borrarGasto(g),
+              ),
+            ),
+          );
+        },
+      ),
+    ),
+  );
+}
+
 class Inicio extends StatelessWidget {
   const Inicio(this.estado, {super.key});
   final AppEstado estado;
-
-  void _agregar(BuildContext context) {
-    final aviso = ScaffoldMessenger.of(context);
-    Navigator.push(
-      context,
-      MaterialPageRoute<void>(
-        builder: (ruta) => FormularioGasto(
-          config: estado.config!,
-          yo: estado.yo!,
-          ultimoMedio: estado.ultimoMedio,
-          alGuardar: (b) async {
-            final nav = Navigator.of(ruta);
-            final g = await estado.guardarGasto(b);
-            nav.pop();
-            aviso.showSnackBar(
-              SnackBar(
-                duration: const Duration(seconds: 6),
-                persist: false,
-                content: Text('Listo, gasto de ${pesos(g.monto)} guardado'),
-                action: SnackBarAction(
-                  label: 'Deshacer',
-                  onPressed: () => estado.borrarGasto(g),
-                ),
-              ),
-            );
-          },
-        ),
-      ),
-    );
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -122,7 +195,7 @@ class Inicio extends StatelessWidget {
                       fontWeight: FontWeight.bold,
                     ),
                   ),
-                  onPressed: () => _agregar(context),
+                  onPressed: () => agregarGasto(context, estado),
                   icon: const Icon(Icons.add, size: 36),
                   label: const Text('Agregar gasto'),
                 ),

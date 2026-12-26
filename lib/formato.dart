@@ -13,6 +13,17 @@ String miles(int n) => n.abs().toString().replaceAllMapped(
 );
 String pesos(int n) => '${n < 0 ? '-' : ''}\$${miles(n)}';
 
+/// Para ejes: `$500 mil`, `$1,2 M`.
+String pesosCortos(int n) {
+  if (n < 1000) return pesos(n);
+  if (n < 1000000) return '\$${(n / 1000).round()} mil';
+  final m = (n / 1000000).toStringAsFixed(1).replaceAll('.', ',');
+  return '\$${m.endsWith(',0') ? m.substring(0, m.length - 2) : m} M';
+}
+
+String mesCorto(Periodo p, {bool conAnio = false}) =>
+    _meses[p.mes - 1].substring(0, 3) + (conAnio ? '\n${p.anio}' : '');
+
 String fechaCorta(DateTime f) =>
     '${f.day} ${_meses[f.month - 1].substring(0, 3)}';
 

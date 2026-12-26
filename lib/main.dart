@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -6,6 +7,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:sqflite/sqflite.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart' as ffi;
 
 import 'datos/base_local.dart';
 import 'datos/boletas.dart';
@@ -15,9 +17,14 @@ import 'pantallas/principal.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  final docs = await getApplicationDocumentsDirectory();
+  final docs = Platform.isWindows
+      ? await getApplicationSupportDirectory()
+      : await getApplicationDocumentsDirectory();
   final estado = AppEstado(
-    await BaseLocal.abrir(databaseFactory, p.join(docs.path, 'gastos.db')),
+    await BaseLocal.abrir(
+      Platform.isWindows ? ffi.databaseFactoryFfi : databaseFactory,
+      p.join(docs.path, 'gastos.db'),
+    ),
     Boletas(p.join(docs.path, 'boletas')),
     const FlutterSecureStorage(),
   );

@@ -69,12 +69,17 @@ class AppEstado extends ChangeNotifier {
         raiz: await _seguro.read(key: 'raiz'),
       );
     }
+    await cargarLocal();
+    _reintento = Timer.periodic(const Duration(minutes: 1), (_) {
+      // En el PC la ventana puede quedar abierta mientras otros anotan.
+      if (pendientes > 0 || Platform.isWindows) unawaited(sincronizar());
+    });
+  }
+
+  Future<void> cargarLocal() async {
     yo = await base.ajuste('yo');
     ultimoMedio = await base.ajuste('ultimoMedio');
     await _releer();
-    _reintento = Timer.periodic(const Duration(minutes: 1), (_) {
-      if (pendientes > 0) unawaited(sincronizar());
-    });
   }
 
   @override

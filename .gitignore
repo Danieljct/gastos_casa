@@ -53,3 +53,4 @@ key.properties
 gastos.csv
 gastos.json
 /android/.kotlin/
+/dist/

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../estado.dart';
 import 'conexion.dart';
+import 'comunes.dart';
 
 /// Primera vez: conectar, nombrar a las personas (solo el primer celular)
 /// y elegir quién usa este teléfono.
@@ -72,16 +73,18 @@ class _ConfiguracionInicialState extends State<ConfiguracionInicial> {
     };
     return Scaffold(
       body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.all(24),
-          children: [
-            const SizedBox(height: 24),
-            Text(titulo, style: Theme.of(context).textTheme.headlineMedium),
-            const SizedBox(height: 10),
-            Text(ayuda, style: Theme.of(context).textTheme.bodyLarge),
-            const SizedBox(height: 28),
-            ...cuerpo,
-          ],
+        child: Angosto(
+          child: ListView(
+            padding: const EdgeInsets.all(24),
+            children: [
+              const SizedBox(height: 24),
+              Text(titulo, style: Theme.of(context).textTheme.headlineMedium),
+              const SizedBox(height: 10),
+              Text(ayuda, style: Theme.of(context).textTheme.bodyLarge),
+              const SizedBox(height: 28),
+              ...cuerpo,
+            ],
+          ),
         ),
       ),
     );

@@ -97,6 +97,19 @@ class SelectorPeriodo extends StatelessWidget {
   );
 }
 
+/// Evita que el contenido pensado para celular se estire en el PC.
+class Angosto extends StatelessWidget {
+  const Angosto({required this.child, super.key});
+  final Widget child;
+  @override
+  Widget build(BuildContext context) => Center(
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 760),
+      child: child,
+    ),
+  );
+}
+
 class Vacio extends StatelessWidget {
   const Vacio(this.texto, {super.key});
   final String texto;

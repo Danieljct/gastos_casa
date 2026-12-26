@@ -140,6 +140,6 @@ void main() {
       await t.pumpAndSettle();
       expect(t.takeException(), isNull);
     }
-    expect(find.text('Elegir de la galería'), findsOneWidget);
+    expect(find.byIcon(Icons.photo_library), findsOneWidget);
   });
 }

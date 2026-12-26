@@ -15,11 +15,13 @@ class DatosFtp {
     required this.host,
     required this.usuario,
     required this.clave,
+    this.puerto = 21,
     this.raiz,
   });
   final String host;
   final String usuario;
   final String clave;
+  final int puerto;
 
   /// Carpeta de la app en la SD; nula hasta la primera conexión.
   final String? raiz;
@@ -34,13 +36,12 @@ class AlmacenFtp implements AlmacenRemoto {
   static Future<AlmacenFtp> abrir(
     DatosFtp d, {
     String nombre = 'gastos_casa',
-    int puerto = 21,
   }) async {
     final ftp = await ClienteFtp.conectar(
       host: d.host,
       usuario: d.usuario,
       clave: d.clave,
-      puerto: puerto,
+      puerto: d.puerto,
     );
     try {
       final raiz = d.raiz;

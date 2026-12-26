@@ -6,6 +6,7 @@ import '../dominio/reparto.dart';
 import '../estado.dart';
 import '../formato.dart';
 import 'formulario_gasto.dart';
+import 'comunes.dart';
 
 class DetalleGasto extends StatelessWidget {
   const DetalleGasto(this.estado, this.id, {super.key});
@@ -57,66 +58,68 @@ class DetalleGasto extends StatelessWidget {
       );
       return Scaffold(
         appBar: AppBar(title: const Text('Gasto')),
-        body: ListView(
-          padding: const EdgeInsets.all(20),
-          children: [
-            Text(
-              pesos(g.monto),
-              style: t.displaySmall?.copyWith(fontWeight: FontWeight.bold),
-            ),
-            if (g.descripcion.isNotEmpty)
-              Text(g.descripcion, style: t.titleLarge),
-            dato('Fecha', fechaAmable(g.fecha)),
-            dato('Se pagó con', c.describirMedio(g.medioId)),
-            dato(
-              'Le toca a',
-              [
-                for (final p in repartir(g).entries)
-                  '${c.nombreDe(p.key)}: ${pesos(p.value)}',
-              ].join('\n'),
-            ),
-            if (g.extra != null)
-              dato(
-                'Parte de ${c.nombreExtra}',
-                '${pesos(parteExtra(g))}, la cobra ${c.nombreDe(g.extra!.cobraId)}',
+        body: Angosto(
+          child: ListView(
+            padding: const EdgeInsets.all(20),
+            children: [
+              Text(
+                pesos(g.monto),
+                style: t.displaySmall?.copyWith(fontWeight: FontWeight.bold),
               ),
-            dato(
-              'Lo anotó',
-              g.editorId == g.autorId
-                  ? c.nombreDe(g.autorId)
-                  : '${c.nombreDe(g.autorId)} (editado por ${c.nombreDe(g.editorId)})',
-            ),
-            if (g.boleta != null) ...[
-              const SizedBox(height: 8),
-              FotoBoleta(estado, g.boleta!, key: ValueKey(g.boleta)),
-            ],
-            const SizedBox(height: 24),
-            FilledButton.tonalIcon(
-              onPressed: () => Navigator.push(
-                context,
-                MaterialPageRoute<void>(
-                  builder: (ruta) => FormularioGasto(
-                    config: c,
-                    yo: estado.yo!,
-                    anterior: g,
-                    alGuardar: (b) async {
-                      final nav = Navigator.of(ruta);
-                      await estado.guardarGasto(b, anterior: g);
-                      nav.pop();
-                    },
+              if (g.descripcion.isNotEmpty)
+                Text(g.descripcion, style: t.titleLarge),
+              dato('Fecha', fechaAmable(g.fecha)),
+              dato('Se pagó con', c.describirMedio(g.medioId)),
+              dato(
+                'Le toca a',
+                [
+                  for (final p in repartir(g).entries)
+                    '${c.nombreDe(p.key)}: ${pesos(p.value)}',
+                ].join('\n'),
+              ),
+              if (g.extra != null)
+                dato(
+                  'Parte de ${c.nombreExtra}',
+                  '${pesos(parteExtra(g))}, la cobra ${c.nombreDe(g.extra!.cobraId)}',
+                ),
+              dato(
+                'Lo anotó',
+                g.editorId == g.autorId
+                    ? c.nombreDe(g.autorId)
+                    : '${c.nombreDe(g.autorId)} (editado por ${c.nombreDe(g.editorId)})',
+              ),
+              if (g.boleta != null) ...[
+                const SizedBox(height: 8),
+                FotoBoleta(estado, g.boleta!, key: ValueKey(g.boleta)),
+              ],
+              const SizedBox(height: 24),
+              FilledButton.tonalIcon(
+                onPressed: () => Navigator.push(
+                  context,
+                  MaterialPageRoute<void>(
+                    builder: (ruta) => FormularioGasto(
+                      config: c,
+                      yo: estado.yo!,
+                      anterior: g,
+                      alGuardar: (b) async {
+                        final nav = Navigator.of(ruta);
+                        await estado.guardarGasto(b, anterior: g);
+                        nav.pop();
+                      },
+                    ),
                   ),
                 ),
+                icon: const Icon(Icons.edit),
+                label: const Text('Editar'),
               ),
-              icon: const Icon(Icons.edit),
-              label: const Text('Editar'),
-            ),
-            const SizedBox(height: 12),
-            OutlinedButton.icon(
-              onPressed: () => _borrar(context),
-              icon: const Icon(Icons.delete_outline),
-              label: const Text('Borrar'),
-            ),
-          ],
+              const SizedBox(height: 12),
+              OutlinedButton.icon(
+                onPressed: () => _borrar(context),
+                icon: const Icon(Icons.delete_outline),
+                label: const Text('Borrar'),
+              ),
+            ],
+          ),
         ),
       );
     },

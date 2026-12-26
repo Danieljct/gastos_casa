@@ -8,6 +8,7 @@ import 'package:share_plus/share_plus.dart';
 import '../dominio/modelos.dart';
 import '../estado.dart';
 import 'conexion.dart';
+import 'comunes.dart';
 
 class Ajustes extends StatelessWidget {
   const Ajustes(this.estado, {super.key});
@@ -70,11 +71,20 @@ class Ajustes extends StatelessWidget {
   Future<void> _exportar(BuildContext context) async {
     final aviso = ScaffoldMessenger.of(context);
     try {
-      final dir = (await getTemporaryDirectory()).path;
+      final descargas = Platform.isWindows
+          ? await getDownloadsDirectory()
+          : null;
+      final dir = (descargas ?? await getTemporaryDirectory()).path;
       final csv = File(p.join(dir, 'gastos.csv'));
       final json = File(p.join(dir, 'gastos.json'));
       await csv.writeAsString(estado.respaldoCsv());
       await json.writeAsString(estado.respaldoJson());
+      if (descargas != null) {
+        aviso.showSnackBar(
+          SnackBar(content: Text('Respaldo guardado en $dir')),
+        );
+        return;
+      }
       await SharePlus.instance.share(
         ShareParams(files: [XFile(csv.path), XFile(json.path)]),
       );
@@ -93,137 +103,139 @@ class Ajustes extends StatelessWidget {
       final t = Theme.of(context).textTheme;
       return Scaffold(
         appBar: AppBar(title: const Text('Ajustes')),
-        body: ListView(
-          padding: const EdgeInsets.all(12),
-          children: [
-            for (final persona in c.personas)
-              Card(
-                child: Column(
-                  children: [
-                    ListTile(
-                      title: Text(persona.nombre, style: t.titleLarge),
-                      trailing: IconButton(
-                        tooltip: 'Cambiar nombre',
-                        icon: const Icon(Icons.edit),
-                        onPressed: () async {
-                          final n = await _pedirTexto(
-                            context,
-                            'Nombre',
-                            persona.nombre,
-                          );
-                          if (n == null) return;
-                          await estado.guardarConfig(
-                            personas: [
-                              for (final x in estado.config!.personas)
-                                x.id == persona.id
-                                    ? Persona(id: x.id, nombre: n)
-                                    : x,
-                            ],
-                          );
-                        },
-                      ),
-                    ),
-                    for (final m in c.medios.where(
-                      (m) => m.duenoId == persona.id,
-                    ))
-                      SwitchListTile(
-                        title: Text(m.nombre),
-                        subtitle: m.nombre == m.tipo.etiqueta
-                            ? null
-                            : Text(m.tipo.etiqueta),
-                        secondary: IconButton(
+        body: Angosto(
+          child: ListView(
+            padding: const EdgeInsets.all(12),
+            children: [
+              for (final persona in c.personas)
+                Card(
+                  child: Column(
+                    children: [
+                      ListTile(
+                        title: Text(persona.nombre, style: t.titleLarge),
+                        trailing: IconButton(
                           tooltip: 'Cambiar nombre',
-                          icon: const Icon(Icons.edit_outlined),
+                          icon: const Icon(Icons.edit),
                           onPressed: () async {
                             final n = await _pedirTexto(
                               context,
                               'Nombre',
-                              m.nombre,
+                              persona.nombre,
                             );
-                            if (n != null) {
-                              await _cambiarMedio(m.copia(nombre: n));
-                            }
+                            if (n == null) return;
+                            await estado.guardarConfig(
+                              personas: [
+                                for (final x in estado.config!.personas)
+                                  x.id == persona.id
+                                      ? Persona(id: x.id, nombre: n)
+                                      : x,
+                              ],
+                            );
                           },
                         ),
-                        value: m.activo,
-                        onChanged: (v) => _cambiarMedio(m.copia(activo: v)),
                       ),
-                    TextButton.icon(
-                      onPressed: () => _nuevoMedio(context, persona),
-                      icon: const Icon(Icons.add),
-                      label: const Text('Agregar otra tarjeta o medio'),
-                    ),
-                  ],
-                ),
-              ),
-            Card(
-              child: ListTile(
-                leading: const Icon(Icons.restaurant),
-                title: Text(c.extra?.nombre ?? 'Agregar persona extra'),
-                subtitle: Text(
-                  c.extra == null
-                      ? 'Alguien que almuerza aquí, pero no divide los gastos'
-                      : c.extra!.activa
-                      ? '${c.extra!.porcentaje}% del almuerzo. '
-                            'Cobra ${c.nombreDe(c.extra!.cobraId)}'
-                      : 'Desactivada',
-                ),
-                trailing: const Icon(Icons.edit),
-                onTap: () => _editarExtra(context),
-              ),
-            ),
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: DropdownButtonFormField<int>(
-                  key: ValueKey(c.diaCierre),
-                  initialValue: c.diaCierre,
-                  decoration: const InputDecoration(
-                    labelText: 'Día de cierre del mes',
-                    helperText: 'Cambia también las cuentas de meses pasados',
-                    helperMaxLines: 2,
+                      for (final m in c.medios.where(
+                        (m) => m.duenoId == persona.id,
+                      ))
+                        SwitchListTile(
+                          title: Text(m.nombre),
+                          subtitle: m.nombre == m.tipo.etiqueta
+                              ? null
+                              : Text(m.tipo.etiqueta),
+                          secondary: IconButton(
+                            tooltip: 'Cambiar nombre',
+                            icon: const Icon(Icons.edit_outlined),
+                            onPressed: () async {
+                              final n = await _pedirTexto(
+                                context,
+                                'Nombre',
+                                m.nombre,
+                              );
+                              if (n != null) {
+                                await _cambiarMedio(m.copia(nombre: n));
+                              }
+                            },
+                          ),
+                          value: m.activo,
+                          onChanged: (v) => _cambiarMedio(m.copia(activo: v)),
+                        ),
+                      TextButton.icon(
+                        onPressed: () => _nuevoMedio(context, persona),
+                        icon: const Icon(Icons.add),
+                        label: const Text('Agregar otra tarjeta o medio'),
+                      ),
+                    ],
                   ),
-                  items: [
-                    for (var d = 1; d <= 28; d++)
-                      DropdownMenuItem(value: d, child: Text('$d')),
-                  ],
-                  onChanged: (d) => estado.guardarConfig(diaCierre: d),
+                ),
+              Card(
+                child: ListTile(
+                  leading: const Icon(Icons.restaurant),
+                  title: Text(c.extra?.nombre ?? 'Agregar persona extra'),
+                  subtitle: Text(
+                    c.extra == null
+                        ? 'Alguien que almuerza aquí, pero no divide los gastos'
+                        : c.extra!.activa
+                        ? '${c.extra!.porcentaje}% del almuerzo. '
+                              'Cobra ${c.nombreDe(c.extra!.cobraId)}'
+                        : 'Desactivada',
+                  ),
+                  trailing: const Icon(Icons.edit),
+                  onTap: () => _editarExtra(context),
                 ),
               ),
-            ),
-            Card(
-              child: Column(
-                children: [
-                  ListTile(
-                    leading: const Icon(Icons.router),
-                    title: const Text('Conexión al módem'),
-                    subtitle: Text(estado.ftp!.host),
-                    onTap: () => Navigator.push(
-                      context,
-                      MaterialPageRoute<void>(
-                        builder: (ruta) => Scaffold(
-                          appBar: AppBar(title: const Text('Conexión')),
-                          body: SingleChildScrollView(
-                            padding: const EdgeInsets.all(20),
-                            child: FormularioConexion(
-                              estado,
-                              alConectar: () => Navigator.pop(ruta),
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: DropdownButtonFormField<int>(
+                    key: ValueKey(c.diaCierre),
+                    initialValue: c.diaCierre,
+                    decoration: const InputDecoration(
+                      labelText: 'Día de cierre del mes',
+                      helperText: 'Cambia también las cuentas de meses pasados',
+                      helperMaxLines: 2,
+                    ),
+                    items: [
+                      for (var d = 1; d <= 28; d++)
+                        DropdownMenuItem(value: d, child: Text('$d')),
+                    ],
+                    onChanged: (d) => estado.guardarConfig(diaCierre: d),
+                  ),
+                ),
+              ),
+              Card(
+                child: Column(
+                  children: [
+                    ListTile(
+                      leading: const Icon(Icons.router),
+                      title: const Text('Conexión al módem'),
+                      subtitle: Text(estado.ftp!.host),
+                      onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute<void>(
+                          builder: (ruta) => Scaffold(
+                            appBar: AppBar(title: const Text('Conexión')),
+                            body: SingleChildScrollView(
+                              padding: const EdgeInsets.all(20),
+                              child: FormularioConexion(
+                                estado,
+                                alConectar: () => Navigator.pop(ruta),
+                              ),
                             ),
                           ),
                         ),
                       ),
                     ),
-                  ),
-                  ListTile(
-                    leading: const Icon(Icons.save_alt),
-                    title: const Text('Exportar respaldo'),
-                    subtitle: const Text('Para Excel, sin las fotos'),
-                    onTap: () => _exportar(context),
-                  ),
-                ],
+                    ListTile(
+                      leading: const Icon(Icons.save_alt),
+                      title: const Text('Exportar respaldo'),
+                      subtitle: const Text('Para Excel, sin las fotos'),
+                      onTap: () => _exportar(context),
+                    ),
+                  ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       );
     },

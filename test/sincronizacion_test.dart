@@ -20,8 +20,13 @@ void main() {
 
   Future<AlmacenFtp> abrir({String clave = 'buena', String? raiz}) =>
       AlmacenFtp.abrir(
-        DatosFtp(host: '127.0.0.1', usuario: 'casa', clave: clave, raiz: raiz),
-        puerto: ftp.puerto,
+        DatosFtp(
+          host: '127.0.0.1',
+          usuario: 'casa',
+          clave: clave,
+          raiz: raiz,
+          puerto: ftp.puerto,
+        ),
       );
   Future<void> sincronizar((BaseLocal, Boletas) c) async {
     final r = await abrir();

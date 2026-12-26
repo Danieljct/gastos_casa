@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
@@ -5,6 +7,7 @@ import 'package:image_picker/image_picker.dart';
 import '../dominio/modelos.dart';
 import '../estado.dart';
 import '../formato.dart';
+import 'comunes.dart';
 
 enum _Extra { nada, almuerzo, unidades }
 
@@ -230,137 +233,148 @@ class _FormularioGastoState extends State<FormularioGasto> {
       appBar: AppBar(
         title: Text(_g == null ? 'Agregar gasto' : 'Editar gasto'),
       ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
-        children: [
-          const _Titulo('¿Cuánto costó?'),
-          TextField(
-            key: const Key('monto'),
-            controller: _monto,
-            autofocus: _g == null,
-            onChanged: (_) => setState(() {}),
-            keyboardType: TextInputType.number,
-            inputFormatters: [FormatoMonto()],
-            style: const TextStyle(fontSize: 38, fontWeight: FontWeight.bold),
-            decoration: const InputDecoration(prefixText: r'$ ', hintText: '0'),
-          ),
-          const _Titulo('¿Quién pagó?'),
-          _Opciones(
-            valor: _pagador,
-            opciones: {for (final p in c.personas) p.id: p.nombre},
-            alElegir: _elegirPagador,
-          ),
-          const _Titulo('¿Con qué?'),
-          _Opciones(
-            valor: _medio,
-            opciones: {for (final m in _mediosDe(_pagador)) m.id: m.nombre},
-            alElegir: (m) => setState(() => _medio = m),
-          ),
-          const _Titulo('¿Para quién es?'),
-          _Opciones(
-            valor: _para,
-            opciones: {
-              null: 'Para todos',
-              for (final p in c.personas) p.id: 'Solo ${p.nombre}',
-              if (_hayExtra) _soloExtra: 'Solo ${c.nombreExtra}',
-            },
-            alElegir: (p) => setState(() => _para = p),
-          ),
-          if (_hayExtra && _para == null) ...[
-            _Titulo('¿Una parte es de ${c.nombreExtra}?'),
+      body: Angosto(
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+          children: [
+            const _Titulo('¿Cuánto costó?'),
+            TextField(
+              key: const Key('monto'),
+              controller: _monto,
+              autofocus: _g == null,
+              onChanged: (_) => setState(() {}),
+              keyboardType: TextInputType.number,
+              inputFormatters: [FormatoMonto()],
+              style: const TextStyle(fontSize: 38, fontWeight: FontWeight.bold),
+              decoration: const InputDecoration(
+                prefixText: r'$ ',
+                hintText: '0',
+              ),
+            ),
+            const _Titulo('¿Quién pagó?'),
             _Opciones(
-              valor: _modo,
+              valor: _pagador,
+              opciones: {for (final p in c.personas) p.id: p.nombre},
+              alElegir: _elegirPagador,
+            ),
+            const _Titulo('¿Con qué?'),
+            _Opciones(
+              valor: _medio,
+              opciones: {for (final m in _mediosDe(_pagador)) m.id: m.nombre},
+              alElegir: (m) => setState(() => _medio = m),
+            ),
+            const _Titulo('¿Para quién es?'),
+            _Opciones(
+              valor: _para,
               opciones: {
-                _Extra.nada: 'No',
-                _Extra.almuerzo: 'Almuerzo ($_porcentaje%)',
-                _Extra.unidades: 'Por unidades',
+                null: 'Para todos',
+                for (final p in c.personas) p.id: 'Solo ${p.nombre}',
+                if (_hayExtra) _soloExtra: 'Solo ${c.nombreExtra}',
               },
-              alElegir: (m) => setState(() => _modo = m),
+              alElegir: (p) => setState(() => _para = p),
             ),
-            if (_modo == _Extra.unidades) ...[
-              const SizedBox(height: 12),
-              _campoUnidades('total', _total, '¿Cuántas se compraron?'),
-              const SizedBox(height: 12),
-              _campoUnidades(
-                'suyas',
-                _suyas,
-                '¿Cuántas son para ${c.nombreExtra}?',
+            if (_hayExtra && _para == null) ...[
+              _Titulo('¿Una parte es de ${c.nombreExtra}?'),
+              _Opciones(
+                valor: _modo,
+                opciones: {
+                  _Extra.nada: 'No',
+                  _Extra.almuerzo: 'Almuerzo ($_porcentaje%)',
+                  _Extra.unidades: 'Por unidades',
+                },
+                alElegir: (m) => setState(() => _modo = m),
               ),
-            ],
-            if (_parteExtra case final x? when _valor > 0)
-              Padding(
-                padding: const EdgeInsets.only(top: 10),
-                child: Text(
-                  '${c.nombreExtra}: ${pesos(x.montoDe(_valor))}',
-                  style: const TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-          ],
-          const _Titulo('Si quieres, agrega'),
-          TextField(
-            controller: _descripcion,
-            textCapitalization: TextCapitalization.sentences,
-            maxLength: 80,
-            decoration: const InputDecoration(
-              labelText: '¿Qué se compró?',
-              counterText: '',
-            ),
-          ),
-          const SizedBox(height: 12),
-          OutlinedButton.icon(
-            onPressed: _elegirFecha,
-            icon: const Icon(Icons.calendar_today),
-            label: Text('Fecha: ${fechaAmable(_fecha)}'),
-          ),
-          const SizedBox(height: 12),
-          if (conBoleta)
-            Row(
-              children: [
-                if (_foto != null)
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(8),
-                    child: Image.memory(
-                      _foto!,
-                      height: 90,
-                      width: 70,
-                      fit: BoxFit.cover,
-                    ),
-                  )
-                else
-                  const Icon(Icons.receipt_long, size: 40),
-                const SizedBox(width: 14),
-                const Expanded(
-                  child: Text(
-                    'Boleta agregada',
-                    style: TextStyle(fontSize: 17),
-                  ),
-                ),
-                TextButton(
-                  onPressed: () => setState(() {
-                    _foto = null;
-                    _boletaAnterior = false;
-                  }),
-                  child: const Text('Quitar'),
+              if (_modo == _Extra.unidades) ...[
+                const SizedBox(height: 12),
+                _campoUnidades('total', _total, '¿Cuántas se compraron?'),
+                const SizedBox(height: 12),
+                _campoUnidades(
+                  'suyas',
+                  _suyas,
+                  '¿Cuántas son para ${c.nombreExtra}?',
                 ),
               ],
-            )
-          else ...[
-            OutlinedButton.icon(
-              onPressed: () => _tomarFoto(ImageSource.camera),
-              icon: const Icon(Icons.photo_camera),
-              label: const Text('Foto de la boleta'),
+              if (_parteExtra case final x? when _valor > 0)
+                Padding(
+                  padding: const EdgeInsets.only(top: 10),
+                  child: Text(
+                    '${c.nombreExtra}: ${pesos(x.montoDe(_valor))}',
+                    style: const TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+            ],
+            const _Titulo('Si quieres, agrega'),
+            TextField(
+              controller: _descripcion,
+              textCapitalization: TextCapitalization.sentences,
+              maxLength: 80,
+              decoration: const InputDecoration(
+                labelText: '¿Qué se compró?',
+                counterText: '',
+              ),
             ),
             const SizedBox(height: 12),
             OutlinedButton.icon(
-              onPressed: () => _tomarFoto(ImageSource.gallery),
-              icon: const Icon(Icons.photo_library),
-              label: const Text('Elegir de la galería'),
+              onPressed: _elegirFecha,
+              icon: const Icon(Icons.calendar_today),
+              label: Text('Fecha: ${fechaAmable(_fecha)}'),
             ),
+            const SizedBox(height: 12),
+            if (conBoleta)
+              Row(
+                children: [
+                  if (_foto != null)
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(8),
+                      child: Image.memory(
+                        _foto!,
+                        height: 90,
+                        width: 70,
+                        fit: BoxFit.cover,
+                      ),
+                    )
+                  else
+                    const Icon(Icons.receipt_long, size: 40),
+                  const SizedBox(width: 14),
+                  const Expanded(
+                    child: Text(
+                      'Boleta agregada',
+                      style: TextStyle(fontSize: 17),
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: () => setState(() {
+                      _foto = null;
+                      _boletaAnterior = false;
+                    }),
+                    child: const Text('Quitar'),
+                  ),
+                ],
+              )
+            else ...[
+              if (!Platform.isWindows) ...[
+                OutlinedButton.icon(
+                  onPressed: () => _tomarFoto(ImageSource.camera),
+                  icon: const Icon(Icons.photo_camera),
+                  label: const Text('Foto de la boleta'),
+                ),
+                const SizedBox(height: 12),
+              ],
+              OutlinedButton.icon(
+                onPressed: () => _tomarFoto(ImageSource.gallery),
+                icon: const Icon(Icons.photo_library),
+                label: Text(
+                  Platform.isWindows
+                      ? 'Agregar foto de la boleta'
+                      : 'Elegir de la galería',
+                ),
+              ),
+            ],
           ],
-        ],
+        ),
       ),
       bottomNavigationBar: SafeArea(
         minimum: const EdgeInsets.fromLTRB(20, 8, 20, 12),
