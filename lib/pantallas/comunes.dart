@@ -17,9 +17,7 @@ class FilaGasto extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = estado.config!;
-    final para = gasto.comun
-        ? 'Para todos'
-        : 'Solo ${gasto.participantes.map(c.nombreDe).join(', ')}';
+    final para = c.describirPara(gasto);
     return ListTile(
       contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
       title: Text(

@@ -75,6 +75,11 @@ class DetalleGasto extends StatelessWidget {
                   '${c.nombreDe(p.key)}: ${pesos(p.value)}',
               ].join('\n'),
             ),
+            if (g.extra != null)
+              dato(
+                'Parte de ${c.nombreExtra}',
+                '${pesos(parteExtra(g))}, la cobra ${c.nombreDe(g.extra!.cobraId)}',
+              ),
             dato(
               'Lo anotó',
               g.editorId == g.autorId

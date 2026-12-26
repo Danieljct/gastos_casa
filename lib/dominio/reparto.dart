@@ -1,17 +1,28 @@
 import 'modelos.dart';
 
-/// Parte de cada persona. La suma siempre es exactamente el monto: los pesos
+/// Pesos del gasto que corresponden a la persona extra.
+int parteExtra(Gasto g) =>
+    g.extra == null ? 0 : (g.monto * g.extra!.porcentaje + 50) ~/ 100;
+
+/// Lo que pone cada persona; quien cobra por la persona extra adelanta su
+/// parte. La suma siempre es exactamente el monto: los pesos
 /// que sobran se asignan según el id, igual en todos los celulares.
 Map<String, int> repartir(Gasto g) {
   final ids = g.participantes.toSet().toList()..sort();
   final n = ids.length;
-  final base = g.monto ~/ n;
-  final sobra = g.monto % n;
+  final deExtra = parteExtra(g);
+  final base = (g.monto - deExtra) ~/ n;
+  final sobra = (g.monto - deExtra) % n;
   final inicio = g.id.codeUnits.fold(0, (a, b) => a + b) % n;
-  return {
+  final partes = {
     for (var i = 0; i < n; i++)
       ids[i]: base + ((i - inicio) % n < sobra ? 1 : 0),
   };
+  if (deExtra > 0) {
+    final c = g.extra!.cobraId;
+    partes[c] = (partes[c] ?? 0) + deExtra;
+  }
+  return partes;
 }
 
 class ResumenTarjeta {
@@ -30,8 +41,17 @@ class Deuda {
   final List<Gasto> gastos;
 }
 
+/// Lo que hay que pagarle a [cobraId] por la persona extra.
+class CobroExtra {
+  CobroExtra(this.cobraId);
+  final String cobraId;
+  int total = 0;
+  final List<Gasto> gastos = [];
+}
+
 class Resumen {
-  const Resumen(this.tarjetas, this.deudas);
+  const Resumen(this.tarjetas, this.deudas, this.cobros);
+  final List<CobroExtra> cobros;
   final List<ResumenTarjeta> tarjetas;
 
   /// Lo pagado con débito o efectivo, ya compensado entre cada par.
@@ -41,6 +61,7 @@ class Resumen {
 Resumen resumir(Iterable<Gasto> gastos, Config config) {
   final tarjetas = <String, ResumenTarjeta>{};
   final saldos = <(String, String), int>{};
+  final cobros = <String, CobroExtra>{};
   final origen = <(String, String), List<Gasto>>{};
 
   for (final g in gastos) {
@@ -48,6 +69,13 @@ Resumen resumir(Iterable<Gasto> gastos, Config config) {
     final medio = config.medio(g.medioId);
     if (medio == null) continue;
     final partes = repartir(g);
+    final deExtra = parteExtra(g);
+    if (deExtra > 0) {
+      final c = g.extra!.cobraId;
+      final cobro = cobros.putIfAbsent(c, () => CobroExtra(c));
+      cobro.total += deExtra;
+      cobro.gastos.add(g);
+    }
     if (medio.tipo == TipoMedio.credito) {
       final t = tarjetas.putIfAbsent(medio.id, () => ResumenTarjeta(medio));
       t.total += g.monto;
@@ -76,5 +104,6 @@ Resumen resumir(Iterable<Gasto> gastos, Config config) {
         else if (v < 0)
           Deuda(b, a, -v, origen[(a, b)]!),
     ],
+    cobros.values.toList(),
   );
 }

@@ -91,6 +91,40 @@ class _CuentasState extends State<Cuentas> {
                 ),
               ),
             ),
+          for (final x in r.cobros)
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      child: Text(
+                        'Gastos de ${c.nombreExtra}',
+                        style: t.titleLarge,
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 2, 16, 6),
+                      child: Text(
+                        'Ya está incluido en lo que pone '
+                        '${c.nombreDe(x.cobraId)}',
+                      ),
+                    ),
+                    linea(
+                      'Pagarle a ${c.nombreDe(x.cobraId)}',
+                      x.total,
+                      () => _verGastos(
+                        'Gastos de ${c.nombreExtra}',
+                        x.gastos,
+                        parteExtra,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
           if (r.deudas.isNotEmpty)
             Card(
               child: Padding(

@@ -13,6 +13,7 @@ import 'datos/cliente_ftp.dart';
 import 'datos/sincronizador.dart';
 import 'dominio/modelos.dart';
 import 'dominio/periodo.dart';
+import 'dominio/reparto.dart';
 
 /// Lo que se llena en el formulario.
 class Borrador {
@@ -25,7 +26,9 @@ class Borrador {
     required this.descripcion,
     this.fotoNueva,
     this.conservarBoleta = true,
+    this.extra,
   });
+  final ParteExtra? extra;
   final int monto;
   final String medioId;
   final bool comun;
@@ -180,6 +183,7 @@ class AppEstado extends ChangeNotifier {
     List<Persona>? personas,
     List<MedioPago>? medios,
     int? diaCierre,
+    PersonaExtra? extra,
   }) async {
     final ps = personas ?? config!.personas;
     await base.guardarConfig(
@@ -187,6 +191,7 @@ class AppEstado extends ChangeNotifier {
         rev: (config?.rev ?? 0) + 1,
         uid: _uuid.v4(),
         personas: ps,
+        extra: extra ?? config?.extra,
         diaCierre: diaCierre ?? this.diaCierre,
         medios:
             medios ??
@@ -226,6 +231,7 @@ class AppEstado extends ChangeNotifier {
       medioId: b.medioId,
       comun: b.comun,
       participantes: b.participantes,
+      extra: b.extra,
       fecha: b.fecha,
       carpeta: carpeta,
       autorId: anterior?.autorId ?? yo!,
@@ -287,8 +293,8 @@ class AppEstado extends ChangeNotifier {
     String celda(Object? v) => '"${'$v'.replaceAll('"', '""')}"';
     final c = config!;
     return '\uFEFF${[
-      ['Fecha', 'Monto', 'Pagado con', 'Para', 'Descripción', 'Anotó'],
-      for (final g in gastos) [fechaIso(g.fecha), g.monto, c.describirMedio(g.medioId), g.comun ? 'Todos' : g.participantes.map(c.nombreDe).join(', '), g.descripcion, c.nombreDe(g.autorId)],
+      ['Fecha', 'Monto', 'Pagado con', 'Para', 'Parte de ${c.nombreExtra}', 'Descripción', 'Anotó'],
+      for (final g in gastos) [fechaIso(g.fecha), g.monto, c.describirMedio(g.medioId), c.describirPara(g), parteExtra(g), g.descripcion, c.nombreDe(g.autorId)],
     ].map((f) => f.map(celda).join(';')).join('\r\n')}';
   }
 }

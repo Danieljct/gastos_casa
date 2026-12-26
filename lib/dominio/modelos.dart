@@ -60,6 +60,60 @@ class MedioPago {
   };
 }
 
+/// Alguien que no divide los gastos, pero a quien se le compra o da comida.
+/// Su parte la adelanta [cobraId], que después la cobra por fuera.
+class PersonaExtra {
+  const PersonaExtra({
+    required this.nombre,
+    required this.cobraId,
+    this.porcentaje = 20,
+    this.activa = true,
+  });
+  final String nombre;
+  final String cobraId;
+
+  /// Su parte de la comida para el almuerzo.
+  final int porcentaje;
+  final bool activa;
+
+  factory PersonaExtra.desdeJson(Map<String, dynamic> j) => PersonaExtra(
+    nombre: j['nombre'] as String,
+    cobraId: j['cobraId'] as String,
+    porcentaje: j['porcentaje'] as int,
+    activa: j['activa'] as bool? ?? true,
+  );
+  Map<String, dynamic> aJson() => {
+    'nombre': nombre,
+    'cobraId': cobraId,
+    'porcentaje': porcentaje,
+    'activa': activa,
+  };
+}
+
+/// Lo que va a la persona extra en un gasto. Se copia en el gasto para que
+/// cambiar el porcentaje no altere cuentas pasadas.
+class ParteExtra {
+  const ParteExtra({required this.cobraId, required this.porcentaje});
+  final String cobraId;
+  final int porcentaje;
+  bool get esTodo => porcentaje == 100;
+
+  factory ParteExtra.desdeJson(Map<String, dynamic> j) {
+    final p = ParteExtra(
+      cobraId: j['cobraId'] as String,
+      porcentaje: j['porcentaje'] as int,
+    );
+    if (p.porcentaje < 1 || p.porcentaje > 100) {
+      throw const FormatException('Porcentaje inválido');
+    }
+    return p;
+  }
+  Map<String, dynamic> aJson() => {
+    'cobraId': cobraId,
+    'porcentaje': porcentaje,
+  };
+}
+
 /// Algo que existe en varias revisiones; todos los celulares eligen la misma.
 abstract interface class Revisionado {
   int get rev;
@@ -76,6 +130,7 @@ class Config implements Revisionado {
     required this.personas,
     required this.medios,
     this.diaCierre = 25,
+    this.extra,
   });
   @override
   final int rev;
@@ -84,12 +139,21 @@ class Config implements Revisionado {
   final List<Persona> personas;
   final List<MedioPago> medios;
   final int diaCierre;
+  final PersonaExtra? extra;
+  String get nombreExtra => extra?.nombre ?? 'Persona extra';
 
   String get archivo => '${rev.toString().padLeft(6, '0')}_$uid.json';
 
   String nombreDe(String id) =>
       personas.where((p) => p.id == id).firstOrNull?.nombre ?? '¿?';
   MedioPago? medio(String id) => medios.where((m) => m.id == id).firstOrNull;
+
+  String describirPara(Gasto g) => switch (g.extra) {
+    ParteExtra(esTodo: true) => 'Solo $nombreExtra',
+    ParteExtra(:final porcentaje) => 'Para todos, $porcentaje% $nombreExtra',
+    null when g.comun => 'Para todos',
+    null => 'Solo ${g.participantes.map(nombreDe).join(', ')}',
+  };
 
   String describirMedio(String id) {
     final m = medio(id);
@@ -100,6 +164,9 @@ class Config implements Revisionado {
     rev: j['rev'] as int,
     uid: j['uid'] as String,
     diaCierre: j['diaCierre'] as int,
+    extra: j['extra'] == null
+        ? null
+        : PersonaExtra.desdeJson(j['extra'] as Map<String, dynamic>),
     personas: [
       for (final p in j['personas'] as List)
         Persona.desdeJson(p as Map<String, dynamic>),
@@ -113,6 +180,7 @@ class Config implements Revisionado {
     'rev': rev,
     'uid': uid,
     'diaCierre': diaCierre,
+    'extra': extra?.aJson(),
     'personas': [for (final p in personas) p.aJson()],
     'medios': [for (final m in medios) m.aJson()],
   };
@@ -135,6 +203,7 @@ class Gasto implements Revisionado {
     this.descripcion = '',
     this.boleta,
     this.borrado = false,
+    this.extra,
   });
   final String id;
   @override
@@ -164,6 +233,7 @@ class Gasto implements Revisionado {
   /// Ruta relativa a `boletas/`.
   final String? boleta;
   final bool borrado;
+  final ParteExtra? extra;
 
   String get archivo => '${id}_${rev}_$uid.json';
 
@@ -184,6 +254,9 @@ class Gasto implements Revisionado {
       descripcion: j['descripcion'] as String? ?? '',
       boleta: j['boleta'] as String?,
       borrado: j['borrado'] as bool? ?? false,
+      extra: j['extra'] == null
+          ? null
+          : ParteExtra.desdeJson(j['extra'] as Map<String, dynamic>),
     );
     if (g.participantes.isEmpty || g.monto <= 0) {
       throw const FormatException('Gasto inválido');
@@ -206,6 +279,7 @@ class Gasto implements Revisionado {
     'descripcion': descripcion,
     'boleta': boleta,
     'borrado': borrado,
+    'extra': extra?.aJson(),
   };
 }
 

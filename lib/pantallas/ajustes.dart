@@ -59,6 +59,14 @@ class Ajustes extends StatelessWidget {
     ],
   );
 
+  Future<void> _editarExtra(BuildContext context) async {
+    final x = await showDialog<PersonaExtra>(
+      context: context,
+      builder: (_) => _DialogoExtra(estado.config!),
+    );
+    if (x != null) await estado.guardarConfig(extra: x);
+  }
+
   Future<void> _exportar(BuildContext context) async {
     final aviso = ScaffoldMessenger.of(context);
     try {
@@ -149,6 +157,22 @@ class Ajustes extends StatelessWidget {
                 ),
               ),
             Card(
+              child: ListTile(
+                leading: const Icon(Icons.restaurant),
+                title: Text(c.extra?.nombre ?? 'Agregar persona extra'),
+                subtitle: Text(
+                  c.extra == null
+                      ? 'Alguien que almuerza aquí, pero no divide los gastos'
+                      : c.extra!.activa
+                      ? '${c.extra!.porcentaje}% del almuerzo. '
+                            'Cobra ${c.nombreDe(c.extra!.cobraId)}'
+                      : 'Desactivada',
+                ),
+                trailing: const Icon(Icons.edit),
+                onTap: () => _editarExtra(context),
+              ),
+            ),
+            Card(
               child: Padding(
                 padding: const EdgeInsets.all(16),
                 child: DropdownButtonFormField<int>(
@@ -203,6 +227,106 @@ class Ajustes extends StatelessWidget {
         ),
       );
     },
+  );
+}
+
+class _DialogoExtra extends StatefulWidget {
+  const _DialogoExtra(this.config);
+  final Config config;
+  @override
+  State<_DialogoExtra> createState() => _DialogoExtraState();
+}
+
+class _DialogoExtraState extends State<_DialogoExtra> {
+  late final _x = widget.config.extra;
+  late final _nombre = TextEditingController(text: _x?.nombre ?? '');
+  late final _porcentaje = TextEditingController(
+    text: '${_x?.porcentaje ?? 20}',
+  );
+  late String? _cobra = _x?.cobraId;
+  late bool _activa = _x?.activa ?? true;
+  String? _falta;
+
+  @override
+  void dispose() {
+    _nombre.dispose();
+    _porcentaje.dispose();
+    super.dispose();
+  }
+
+  void _listo() {
+    final n = _nombre.text.trim();
+    final p = int.tryParse(_porcentaje.text) ?? 0;
+    final falta = n.isEmpty
+        ? 'Falta el nombre'
+        : _cobra == null
+        ? 'Falta elegir quién cobra'
+        : p < 1 || p > 99
+        ? 'El porcentaje va de 1 a 99'
+        : null;
+    if (falta != null) return setState(() => _falta = falta);
+    Navigator.pop(
+      context,
+      PersonaExtra(nombre: n, cobraId: _cobra!, porcentaje: p, activa: _activa),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    scrollable: true,
+    title: const Text('Persona extra'),
+    content: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        TextField(
+          controller: _nombre,
+          textCapitalization: TextCapitalization.words,
+          decoration: const InputDecoration(labelText: 'Nombre'),
+        ),
+        const SizedBox(height: 14),
+        DropdownButtonFormField<String>(
+          initialValue: _cobra,
+          isExpanded: true,
+          decoration: const InputDecoration(labelText: '¿A quién le pagan?'),
+          items: [
+            for (final p in widget.config.personas)
+              DropdownMenuItem(value: p.id, child: Text(p.nombre)),
+          ],
+          onChanged: (v) => _cobra = v,
+        ),
+        const SizedBox(height: 14),
+        TextField(
+          controller: _porcentaje,
+          keyboardType: TextInputType.number,
+          decoration: const InputDecoration(
+            labelText: 'Su parte del almuerzo',
+            suffixText: '%',
+          ),
+        ),
+        if (_x != null)
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Mostrar al agregar gastos'),
+            value: _activa,
+            onChanged: (v) => setState(() => _activa = v),
+          ),
+        if (_falta != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: Text(
+              _falta!,
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
+          ),
+      ],
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.pop(context),
+        child: const Text('Cancelar'),
+      ),
+      TextButton(onPressed: _listo, child: const Text('Guardar')),
+    ],
   );
 }
 

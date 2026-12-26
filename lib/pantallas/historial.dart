@@ -13,6 +13,7 @@ class Historial extends StatefulWidget {
 
 class _HistorialState extends State<Historial> {
   late var _periodo = widget.estado.periodoActual;
+  static const _extra = '@extra';
   String? _persona, _medio;
 
   Widget _filtro(
@@ -42,7 +43,11 @@ class _HistorialState extends State<Historial> {
     final c = e.config!;
     final lista = [
       for (final g in e.delPeriodo(_periodo))
-        if ((_persona == null || g.participantes.contains(_persona)) &&
+        if ((_persona == null ||
+                (_persona == _extra
+                    ? g.extra != null
+                    : g.participantes.contains(_persona) &&
+                          !(g.extra?.esTodo ?? false))) &&
             (_medio == null || g.medioId == _medio))
           g,
     ];
@@ -63,6 +68,7 @@ class _HistorialState extends State<Historial> {
                 _filtro('Para quién', _persona, {
                   null: 'Cualquiera',
                   for (final p in c.personas) p.id: p.nombre,
+                  if (c.extra != null) _extra: c.nombreExtra,
                 }, (v) => setState(() => _persona = v)),
                 const SizedBox(height: 12),
                 _filtro('Pagado con', _medio, {

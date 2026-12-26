@@ -3,6 +3,7 @@ import 'package:gastos_casa/dominio/modelos.dart';
 const configEjemplo = Config(
   rev: 1,
   uid: 'c1',
+  extra: PersonaExtra(nombre: 'Eva', cobraId: 'carla'),
   personas: [
     Persona(id: 'ana', nombre: 'Ana'),
     Persona(id: 'beto', nombre: 'Beto'),
@@ -52,6 +53,7 @@ Gasto gasto(
   bool borrado = false,
   String? boleta,
   DateTime? fecha,
+  int extra = 0,
 }) => Gasto(
   id: id,
   rev: rev,
@@ -67,4 +69,5 @@ Gasto gasto(
   modificado: DateTime.utc(2026, 12, 10),
   borrado: borrado,
   boleta: boleta,
+  extra: extra == 0 ? null : ParteExtra(cobraId: 'carla', porcentaje: extra),
 );

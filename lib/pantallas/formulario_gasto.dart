@@ -34,8 +34,36 @@ class _FormularioGastoState extends State<FormularioGasto> {
   late String _pagador;
   String? _medio;
 
+  static const _soloExtra = '@extra';
+
   /// Nulo = para todos.
-  late String? _para = _g == null || _g.comun ? null : _g.participantes.first;
+  late String? _para = _g?.extra?.esTodo ?? false
+      ? _soloExtra
+      : _g == null || _g.comun
+      ? null
+      : _g.participantes.first;
+  late bool _almuerzo = _g?.extra != null && !_g!.extra!.esTodo;
+
+  bool get _hayExtra =>
+      (widget.config.extra?.activa ?? false) || _g?.extra != null;
+
+  /// Al editar se respeta el porcentaje que ya tenía el gasto.
+  int get _porcentaje {
+    final previo = _g?.extra;
+    return previo != null && !previo.esTodo
+        ? previo.porcentaje
+        : widget.config.extra?.porcentaje ?? 20;
+  }
+
+  ParteExtra? get _parteExtra {
+    final todo = _para == _soloExtra;
+    if (!_hayExtra || !(todo || (_para == null && _almuerzo))) return null;
+    return ParteExtra(
+      cobraId: _g?.extra?.cobraId ?? widget.config.extra!.cobraId,
+      porcentaje: todo ? 100 : _porcentaje,
+    );
+  }
+
   late DateTime _fecha = _g?.fecha ?? DateUtils.dateOnly(DateTime.now());
   Uint8List? _foto;
   late bool _boletaAnterior = _g?.boleta != null;
@@ -112,13 +140,17 @@ class _FormularioGastoState extends State<FormularioGasto> {
     if (_valor <= 0) return _avisar('Falta escribir cuánto costó');
     if (_medio == null) return _avisar('Falta elegir con qué se pagó');
     setState(() => _guardando = true);
+    final extra = _parteExtra;
     try {
       await widget.alGuardar(
         Borrador(
           monto: _valor,
           medioId: _medio!,
           comun: _para == null,
-          participantes: _para != null
+          extra: extra,
+          participantes: _para == _soloExtra
+              ? [extra!.cobraId]
+              : _para != null
               ? [_para!]
               : _g != null && _g.comun
               ? _g.participantes
@@ -176,9 +208,21 @@ class _FormularioGastoState extends State<FormularioGasto> {
             opciones: {
               null: 'Para todos',
               for (final p in c.personas) p.id: 'Solo ${p.nombre}',
+              if (_hayExtra) _soloExtra: 'Solo ${c.nombreExtra}',
             },
             alElegir: (p) => setState(() => _para = p),
           ),
+          if (_hayExtra && _para == null)
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text(
+                'Es comida para el almuerzo',
+                style: TextStyle(fontSize: 18),
+              ),
+              subtitle: Text('$_porcentaje% es de ${c.nombreExtra}'),
+              value: _almuerzo,
+              onChanged: (v) => setState(() => _almuerzo = v),
+            ),
           const _Titulo('Si quieres, agrega'),
           TextField(
             controller: _descripcion,

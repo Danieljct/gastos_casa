@@ -69,6 +69,45 @@ void main() {
     expect(g.single.participantes, ['ana']);
   });
 
+  Future<void> tocar(WidgetTester t, String texto) async {
+    await t.scrollUntilVisible(
+      find.text(texto),
+      150,
+      scrollable: find
+          .descendant(
+            of: find.byType(ListView),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    await t.pumpAndSettle();
+    await t.tap(find.text(texto));
+    await t.pumpAndSettle();
+  }
+
+  testWidgets('almuerzo reserva el 20% y sigue siendo de todos', (t) async {
+    final g = await abrir(t);
+    await t.enterText(find.byKey(const Key('monto')), '10000');
+    await tocar(t, 'Es comida para el almuerzo');
+    await t.tap(find.text('Guardar'));
+    await t.pump();
+    expect(g.single.comun, isTrue);
+    expect(g.single.participantes, hasLength(3));
+    expect(g.single.extra!.porcentaje, 20);
+  });
+
+  testWidgets('algo solo para la persona extra', (t) async {
+    final g = await abrir(t);
+    await t.enterText(find.byKey(const Key('monto')), '1500');
+    await tocar(t, 'Solo Eva');
+    expect(find.text('Es comida para el almuerzo'), findsNothing);
+    await t.tap(find.text('Guardar'));
+    await t.pump();
+    expect(g.single.comun, isFalse);
+    expect(g.single.participantes, ['carla']);
+    expect(g.single.extra!.esTodo, isTrue);
+  });
+
   testWidgets('sin monto no guarda y explica qué falta', (t) async {
     final g = await abrir(t);
     await t.tap(find.text('Guardar'));
@@ -79,7 +118,7 @@ void main() {
 
   testWidgets('con letra al doble nada se desborda', (t) async {
     await abrir(t, letra: 2);
-    for (var i = 0; i < 6; i++) {
+    for (var i = 0; i < 9; i++) {
       await t.drag(find.byType(ListView), const Offset(0, -300));
       await t.pumpAndSettle();
       expect(t.takeException(), isNull);
