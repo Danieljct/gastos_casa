@@ -6,6 +6,8 @@ import '../dominio/modelos.dart';
 import '../estado.dart';
 import '../formato.dart';
 
+enum _Extra { nada, almuerzo, unidades }
+
 /// Agregar o editar un gasto, en una sola pantalla.
 class FormularioGasto extends StatefulWidget {
   const FormularioGasto({
@@ -42,7 +44,17 @@ class _FormularioGastoState extends State<FormularioGasto> {
       : _g == null || _g.comun
       ? null
       : _g.participantes.first;
-  late bool _almuerzo = _g?.extra != null && !_g!.extra!.esTodo;
+  late _Extra _modo = switch (_g?.extra) {
+    null || ParteExtra(esTodo: true) => _Extra.nada,
+    ParteExtra(porUnidades: true) => _Extra.unidades,
+    _ => _Extra.almuerzo,
+  };
+  late final _total = TextEditingController(
+    text: _g?.extra?.porUnidades ?? false ? '${_g!.extra!.de}' : '',
+  );
+  late final _suyas = TextEditingController(
+    text: _g?.extra?.porUnidades ?? false ? '${_g!.extra!.parte}' : '',
+  );
 
   bool get _hayExtra =>
       (widget.config.extra?.activa ?? false) || _g?.extra != null;
@@ -50,18 +62,37 @@ class _FormularioGastoState extends State<FormularioGasto> {
   /// Al editar se respeta el porcentaje que ya tenía el gasto.
   int get _porcentaje {
     final previo = _g?.extra;
-    return previo != null && !previo.esTodo
-        ? previo.porcentaje
+    return previo != null && !previo.esTodo && !previo.porUnidades
+        ? previo.parte
         : widget.config.extra?.porcentaje ?? 20;
   }
 
+  bool get _faltanUnidades {
+    if (_para != null || _modo != _Extra.unidades) return false;
+    final de = int.tryParse(_total.text) ?? 0;
+    final parte = int.tryParse(_suyas.text) ?? 0;
+    return parte < 1 || parte >= de;
+  }
+
   ParteExtra? get _parteExtra {
-    final todo = _para == _soloExtra;
-    if (!_hayExtra || !(todo || (_para == null && _almuerzo))) return null;
-    return ParteExtra(
-      cobraId: _g?.extra?.cobraId ?? widget.config.extra!.cobraId,
-      porcentaje: todo ? 100 : _porcentaje,
-    );
+    if (!_hayExtra || _faltanUnidades) return null;
+    final cobra = _g?.extra?.cobraId ?? widget.config.extra!.cobraId;
+    if (_para == _soloExtra) {
+      return ParteExtra.porcentaje(cobraId: cobra, porcentaje: 100);
+    }
+    if (_para != null) return null;
+    return switch (_modo) {
+      _Extra.nada => null,
+      _Extra.almuerzo => ParteExtra.porcentaje(
+        cobraId: cobra,
+        porcentaje: _porcentaje,
+      ),
+      _Extra.unidades => ParteExtra.unidades(
+        cobraId: cobra,
+        parte: int.parse(_suyas.text),
+        de: int.parse(_total.text),
+      ),
+    };
   }
 
   late DateTime _fecha = _g?.fecha ?? DateUtils.dateOnly(DateTime.now());
@@ -86,6 +117,8 @@ class _FormularioGastoState extends State<FormularioGasto> {
   void dispose() {
     _monto.dispose();
     _descripcion.dispose();
+    _total.dispose();
+    _suyas.dispose();
     super.dispose();
   }
 
@@ -139,6 +172,12 @@ class _FormularioGastoState extends State<FormularioGasto> {
   Future<void> _guardar() async {
     if (_valor <= 0) return _avisar('Falta escribir cuánto costó');
     if (_medio == null) return _avisar('Falta elegir con qué se pagó');
+    if (_hayExtra && _faltanUnidades) {
+      return _avisar(
+        'Revisa las unidades: las de ${widget.config.nombreExtra} '
+        'deben ser menos que el total',
+      );
+    }
     setState(() => _guardando = true);
     final extra = _parteExtra;
     try {
@@ -169,6 +208,20 @@ class _FormularioGastoState extends State<FormularioGasto> {
     }
   }
 
+  Widget _campoUnidades(String id, TextEditingController c, String texto) =>
+      TextField(
+        key: Key(id),
+        controller: c,
+        keyboardType: TextInputType.number,
+        inputFormatters: [
+          FilteringTextInputFormatter.digitsOnly,
+          LengthLimitingTextInputFormatter(4),
+        ],
+        onChanged: (_) => setState(() {}),
+        style: const TextStyle(fontSize: 22),
+        decoration: InputDecoration(labelText: texto),
+      );
+
   @override
   Widget build(BuildContext context) {
     final c = widget.config;
@@ -185,6 +238,7 @@ class _FormularioGastoState extends State<FormularioGasto> {
             key: const Key('monto'),
             controller: _monto,
             autofocus: _g == null,
+            onChanged: (_) => setState(() {}),
             keyboardType: TextInputType.number,
             inputFormatters: [FormatoMonto()],
             style: const TextStyle(fontSize: 38, fontWeight: FontWeight.bold),
@@ -212,17 +266,39 @@ class _FormularioGastoState extends State<FormularioGasto> {
             },
             alElegir: (p) => setState(() => _para = p),
           ),
-          if (_hayExtra && _para == null)
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text(
-                'Es comida para el almuerzo',
-                style: TextStyle(fontSize: 18),
-              ),
-              subtitle: Text('$_porcentaje% es de ${c.nombreExtra}'),
-              value: _almuerzo,
-              onChanged: (v) => setState(() => _almuerzo = v),
+          if (_hayExtra && _para == null) ...[
+            _Titulo('¿Una parte es de ${c.nombreExtra}?'),
+            _Opciones(
+              valor: _modo,
+              opciones: {
+                _Extra.nada: 'No',
+                _Extra.almuerzo: 'Almuerzo ($_porcentaje%)',
+                _Extra.unidades: 'Por unidades',
+              },
+              alElegir: (m) => setState(() => _modo = m),
             ),
+            if (_modo == _Extra.unidades) ...[
+              const SizedBox(height: 12),
+              _campoUnidades('total', _total, '¿Cuántas se compraron?'),
+              const SizedBox(height: 12),
+              _campoUnidades(
+                'suyas',
+                _suyas,
+                '¿Cuántas son para ${c.nombreExtra}?',
+              ),
+            ],
+            if (_parteExtra case final x? when _valor > 0)
+              Padding(
+                padding: const EdgeInsets.only(top: 10),
+                child: Text(
+                  '${c.nombreExtra}: ${pesos(x.montoDe(_valor))}',
+                  style: const TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+          ],
           const _Titulo('Si quieres, agrega'),
           TextField(
             controller: _descripcion,

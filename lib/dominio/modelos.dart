@@ -90,27 +90,55 @@ class PersonaExtra {
   };
 }
 
-/// Lo que va a la persona extra en un gasto. Se copia en el gasto para que
-/// cambiar el porcentaje no altere cuentas pasadas.
+/// Lo que va a la persona extra en un gasto: un porcentaje, o unidades
+/// (4 de 12 panes). Se copia en el gasto para que cambiar la configuración
+/// no altere cuentas pasadas.
 class ParteExtra {
-  const ParteExtra({required this.cobraId, required this.porcentaje});
+  const ParteExtra.porcentaje({required this.cobraId, required int porcentaje})
+    : parte = porcentaje,
+      de = 100,
+      porUnidades = false;
+  const ParteExtra.unidades({
+    required this.cobraId,
+    required this.parte,
+    required this.de,
+  }) : porUnidades = true;
+
   final String cobraId;
-  final int porcentaje;
-  bool get esTodo => porcentaje == 100;
+  final int parte;
+  final int de;
+  final bool porUnidades;
+  bool get esTodo => parte == de;
+
+  /// Redondeado al peso más cercano.
+  int montoDe(int monto) => (2 * monto * parte + de) ~/ (2 * de);
+
+  String get texto => porUnidades ? '$parte de $de' : '$parte%';
 
   factory ParteExtra.desdeJson(Map<String, dynamic> j) {
-    final p = ParteExtra(
-      cobraId: j['cobraId'] as String,
-      porcentaje: j['porcentaje'] as int,
-    );
-    if (p.porcentaje < 1 || p.porcentaje > 100) {
-      throw const FormatException('Porcentaje inválido');
+    final cobra = j['cobraId'] as String;
+    final p = j['unidades'] == null
+        ? ParteExtra.porcentaje(
+            cobraId: cobra,
+            porcentaje: j['porcentaje'] as int,
+          )
+        : ParteExtra.unidades(
+            cobraId: cobra,
+            parte: j['unidades'] as int,
+            de: j['deUnidades'] as int,
+          );
+    if (p.parte < 1 || p.parte > p.de) {
+      throw const FormatException('Parte inválida');
     }
     return p;
   }
   Map<String, dynamic> aJson() => {
     'cobraId': cobraId,
-    'porcentaje': porcentaje,
+    if (porUnidades) ...{
+      'unidades': parte,
+      'deUnidades': de,
+    } else
+      'porcentaje': parte,
   };
 }
 
@@ -150,7 +178,7 @@ class Config implements Revisionado {
 
   String describirPara(Gasto g) => switch (g.extra) {
     ParteExtra(esTodo: true) => 'Solo $nombreExtra',
-    ParteExtra(:final porcentaje) => 'Para todos, $porcentaje% $nombreExtra',
+    ParteExtra(:final texto) => 'Para todos, $texto para $nombreExtra',
     null when g.comun => 'Para todos',
     null => 'Solo ${g.participantes.map(nombreDe).join(', ')}',
   };

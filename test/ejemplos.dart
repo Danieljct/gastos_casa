@@ -69,5 +69,7 @@ Gasto gasto(
   modificado: DateTime.utc(2026, 12, 10),
   borrado: borrado,
   boleta: boleta,
-  extra: extra == 0 ? null : ParteExtra(cobraId: 'carla', porcentaje: extra),
+  extra: extra == 0
+      ? null
+      : ParteExtra.porcentaje(cobraId: 'carla', porcentaje: extra),
 );

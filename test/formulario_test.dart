@@ -88,19 +88,36 @@ void main() {
   testWidgets('almuerzo reserva el 20% y sigue siendo de todos', (t) async {
     final g = await abrir(t);
     await t.enterText(find.byKey(const Key('monto')), '10000');
-    await tocar(t, 'Es comida para el almuerzo');
+    await tocar(t, 'Almuerzo (20%)');
     await t.tap(find.text('Guardar'));
     await t.pump();
     expect(g.single.comun, isTrue);
     expect(g.single.participantes, hasLength(3));
-    expect(g.single.extra!.porcentaje, 20);
+    expect(g.single.extra!.texto, '20%');
+  });
+
+  testWidgets('pan: 4 de 12 unidades', (t) async {
+    final g = await abrir(t);
+    await t.enterText(find.byKey(const Key('monto')), '3000');
+    await tocar(t, 'Por unidades');
+    await t.tap(find.text('Guardar'));
+    await t.pump();
+    expect(g, isEmpty);
+    await t.enterText(find.byKey(const Key('total')), '12');
+    await t.enterText(find.byKey(const Key('suyas')), '4');
+    await t.pump();
+    await t.tap(find.text('Guardar'));
+    await t.pump();
+    expect(g.single.extra!.parte, 4);
+    expect(g.single.extra!.de, 12);
+    expect(g.single.comun, isTrue);
   });
 
   testWidgets('algo solo para la persona extra', (t) async {
     final g = await abrir(t);
     await t.enterText(find.byKey(const Key('monto')), '1500');
     await tocar(t, 'Solo Eva');
-    expect(find.text('Es comida para el almuerzo'), findsNothing);
+    expect(find.text('Almuerzo (20%)'), findsNothing);
     await t.tap(find.text('Guardar'));
     await t.pump();
     expect(g.single.comun, isFalse);

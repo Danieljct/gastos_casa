@@ -9,7 +9,7 @@ No usa servidores externos: los celulares comparten los datos en una memoria USB
 - **Período:** del día siguiente al cierre hasta el cierre (por defecto, del 26 al 25).
 - **Gasto común:** partes iguales. Los pesos que sobran se asignan según el id del gasto, así todos los celulares calculan lo mismo.
 - **Débito y efectivo:** no suman a ninguna tarjeta; aparecen como deudas entre personas, ya compensadas.
-- **Persona extra (opcional):** alguien que almuerza en la casa pero no divide los gastos. Se le asigna un porcentaje de la comida o compras completas; lo adelanta quien después lo cobra.
+- **Persona extra (opcional):** alguien que almuerza en la casa pero no divide los gastos. Se le asigna un porcentaje de la comida, unidades (4 de 12 panes) o compras completas; lo adelanta quien después lo cobra.
 - **Sincronización:** FTP no tiene bloqueos, así que ningún archivo se sobrescribe. Cada cambio es una revisión nueva, que se sube con nombre temporal y después se renombra.
 
 ```

@@ -85,6 +85,19 @@ void main() {
       expect(r.deudas.single.acreedorId, 'ana');
       expect(r.deudas.single.monto, 1500);
     });
+    test('4 de 12 panes', () {
+      const x = ParteExtra.unidades(cobraId: 'carla', parte: 4, de: 12);
+      expect(x.montoDe(3000), 1000);
+      expect(x.montoDe(2990), 997);
+      final g = Gasto.desdeJson({
+        ...gasto('pan', 3000, 'tc-ana').aJson(),
+        'extra': x.aJson(),
+      });
+      expect(g.extra!.texto, '4 de 12');
+      final p = repartir(g);
+      expect(p['carla'], 1000 + (p['ana']! + p['beto']! == 1333 ? 667 : 666));
+      expect(p.values.reduce((a, b) => a + b), 3000);
+    });
     test('siempre suma el monto', () {
       for (var m = 1; m < 400; m++) {
         final v = repartir(gasto('id$m', m, 'tc-ana', extra: 20)).values;
@@ -93,7 +106,7 @@ void main() {
     });
     test('se guarda, y los datos antiguos siguen sirviendo', () {
       final j = gasto('a', 100, 'tc-ana', extra: 20).aJson();
-      expect(Gasto.desdeJson(j).extra!.porcentaje, 20);
+      expect(Gasto.desdeJson(j).extra!.texto, '20%');
       expect(Gasto.desdeJson({...j}..remove('extra')).extra, isNull);
       final c = configEjemplo.aJson();
       expect(Config.desdeJson(c).extra!.nombre, 'Eva');

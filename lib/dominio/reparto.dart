@@ -1,8 +1,7 @@
 import 'modelos.dart';
 
 /// Pesos del gasto que corresponden a la persona extra.
-int parteExtra(Gasto g) =>
-    g.extra == null ? 0 : (g.monto * g.extra!.porcentaje + 50) ~/ 100;
+int parteExtra(Gasto g) => g.extra?.montoDe(g.monto) ?? 0;
 
 /// Lo que pone cada persona; quien cobra por la persona extra adelanta su
 /// parte. La suma siempre es exactamente el monto: los pesos
